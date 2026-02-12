@@ -1,0 +1,11 @@
+---
+import AppShellLayout from "../../layouts/AppShellLayout.astro";
+import ChatApp from "./ChatApp";
+import { getPreferredLocale } from "../../lib/i18n";
+
+const locale = getPreferredLocale(Astro.request);
+---
+
+<AppShellLayout title="Chat" description="WebSocket + Durable Objects chat" locale={locale} noindex>
+  <ChatApp client:load locale={locale} initialSearch={Astro.url.search} />
+</AppShellLayout>

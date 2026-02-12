@@ -1,0 +1,82 @@
+---
+export const prerender = false;
+
+import MarketingLayout from "../../../layouts/MarketingLayout.astro";
+import { getEnvFromAstroLocals } from "../../../lib/astro-env";
+import { BLOG_STATUS, blogTable, createDB } from "@pkg/db";
+import { eq } from "drizzle-orm";
+import { getBlogContent } from "../../../api/lib/r2-blog";
+import { renderMarkdownToHtml } from "../../../lib/markdown";
+import { defaultLocale, isLocale, makeT, type Locale } from "@pkg/shared";
+
+const localeParam = String(Astro.params.locale ?? "").toLowerCase();
+if (!isLocale(localeParam) || localeParam === defaultLocale) {
+  return new Response("Not Found", { status: 404 });
+}
+const locale = localeParam as Locale;
+const t = makeT(locale);
+
+const slug = String(Astro.params.slug ?? "").trim();
+if (!slug) return new Response("Not Found", { status: 404 });
+
+const env = getEnvFromAstroLocals(Astro.locals);
+if (!env.DB) return new Response("DB not configured", { status: 500 });
+const db = createDB({ DB: env.DB });
+
+const blog = await db.query.blogTable.findFirst({
+  where: eq(blogTable.slug, slug),
+  with: { translations: true, author: true },
+});
+
+if (!blog || blog.status !== BLOG_STATUS.PUBLISHED) {
+  return new Response("Not Found", { status: 404 });
+}
+
+const translation = blog.translations.find((tr) => tr.language === locale);
+if (!translation) return new Response("Not Found", { status: 404 });
+
+const author = Array.isArray(blog.author) ? blog.author[0] : blog.author;
+
+let content = "";
+try {
+  content = (await getBlogContent({ env, blogId: blog.id, language: translation.language, isDraft: false })) ?? "";
+} catch {
+  content = "";
+}
+
+const html = renderMarkdownToHtml(content);
+
+const title = translation.metaTitle || translation.title;
+const description = translation.metaDescription || translation.excerpt || "";
+---
+
+<MarketingLayout title={title} description={description} lang={locale}>
+  <div class="mx-auto max-w-3xl px-6 py-12">
+    <a class="text-sm text-muted-foreground underline underline-offset-4 hover:text-foreground" href={`/${locale}/blog`}>
+      {t("blog.backToBlog")}
+    </a>
+
+    <article class="mt-8">
+      <h1 class="text-3xl font-bold tracking-tight">{translation.title}</h1>
+      {translation.excerpt ? <p class="mt-3 text-lg text-muted-foreground">{translation.excerpt}</p> : null}
+
+      <div class="mt-4 text-sm text-muted-foreground">
+        {author ? (
+          <span>
+            {t("blog.by")}
+            {[author.firstName, author.lastName].filter(Boolean).join(" ") || author.email}
+          </span>
+        ) : null}
+        {blog.publishedAt ? (
+          <span class="ml-2">
+            · {new Date(blog.publishedAt).toLocaleDateString(locale, { year: "numeric", month: "long", day: "numeric" })}
+          </span>
+        ) : null}
+      </div>
+
+      <div class="prose mt-10 max-w-none">
+        {content ? <div set:html={html} /> : <div class="text-muted-foreground">{t("blog.contentNotFound")}</div>}
+      </div>
+    </article>
+  </div>
+</MarketingLayout>

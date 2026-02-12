@@ -1,0 +1,155 @@
+---
+const THEME_COOKIE_NAME = "vite-ui-theme";
+
+import { makeT, type Locale } from "@pkg/shared";
+
+type Props = {
+	locale?: Locale;
+};
+
+const { locale = "en" } = Astro.props as Props;
+const t = makeT(locale);
+---
+
+<details class="relative" data-theme-toggle>
+	<summary
+		class="inline-flex h-9 w-9 items-center justify-center rounded-full border border-border bg-background text-foreground shadow-sm transition hover:bg-accent hover:text-accent-foreground focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2 focus:ring-offset-background"
+		aria-label={t("common.theme.label")}
+	>
+		<svg
+			class="h-5 w-5 rotate-0 scale-100 transition-all dark:-rotate-90 dark:scale-0"
+			viewBox="0 0 24 24"
+			fill="none"
+			stroke="currentColor"
+			stroke-width="2"
+			stroke-linecap="round"
+			stroke-linejoin="round"
+			aria-hidden="true"
+		>
+			<circle cx="12" cy="12" r="4" />
+			<path d="M12 2v2" />
+			<path d="M12 20v2" />
+			<path d="m4.93 4.93 1.41 1.41" />
+			<path d="m17.66 17.66 1.41 1.41" />
+			<path d="M2 12h2" />
+			<path d="M20 12h2" />
+			<path d="m6.34 17.66-1.41 1.41" />
+			<path d="m19.07 4.93-1.41 1.41" />
+		</svg>
+		<svg
+			class="absolute h-5 w-5 rotate-90 scale-0 transition-all dark:rotate-0 dark:scale-100"
+			viewBox="0 0 24 24"
+			fill="none"
+			stroke="currentColor"
+			stroke-width="2"
+			stroke-linecap="round"
+			stroke-linejoin="round"
+			aria-hidden="true"
+		>
+			<path d="M12 3a7 7 0 0 0 0 14 9 9 0 1 1 0-14Z" />
+		</svg>
+		<span class="sr-only">{t("common.theme.toggle")}</span>
+	</summary>
+
+	<div
+		class="absolute right-0 z-50 mt-2 w-40 rounded-md border border-border bg-popover p-1 text-popover-foreground shadow-md"
+	>
+		<button
+			type="button"
+			class="flex w-full items-center rounded-sm px-2 py-1.5 text-sm hover:bg-accent hover:text-accent-foreground"
+			data-set-theme="light"
+		>
+			{t("common.theme.light")}
+			<span class="ml-auto hidden text-xs" data-theme-check="light">✓</span>
+		</button>
+		<button
+			type="button"
+			class="flex w-full items-center rounded-sm px-2 py-1.5 text-sm hover:bg-accent hover:text-accent-foreground"
+			data-set-theme="dark"
+		>
+			{t("common.theme.dark")}
+			<span class="ml-auto hidden text-xs" data-theme-check="dark">✓</span>
+		</button>
+		<button
+			type="button"
+			class="flex w-full items-center rounded-sm px-2 py-1.5 text-sm hover:bg-accent hover:text-accent-foreground"
+			data-set-theme="system"
+		>
+			{t("common.theme.system")}
+			<span class="ml-auto hidden text-xs" data-theme-check="system">✓</span>
+		</button>
+	</div>
+</details>
+
+<script is:inline define:vars={{ THEME_COOKIE_NAME }}>
+	function getCookieValue(name) {
+		const parts = document.cookie.split(";").map((p) => p.trim());
+		for (const p of parts) {
+			const eqIndex = p.indexOf("=");
+			if (eqIndex <= 0) continue;
+			const key = p.slice(0, eqIndex).trim();
+			if (key !== name) continue;
+			try {
+				return decodeURIComponent(p.slice(eqIndex + 1).trim());
+			} catch {
+				return p.slice(eqIndex + 1).trim();
+			}
+		}
+		return null;
+	}
+
+	function setCookie(name, value) {
+		const maxAge = 60 * 60 * 24 * 365;
+		const secure = location.protocol === "https:" ? "; Secure" : "";
+		document.cookie = `${name}=${encodeURIComponent(value)}; Path=/; Max-Age=${maxAge}; SameSite=Lax${secure}`;
+	}
+
+	function resolvedTheme(theme) {
+		if (theme !== "system") return theme;
+		return window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+	}
+
+	function applyTheme(theme) {
+		const root = document.documentElement;
+		root.classList.remove("light", "dark");
+		if (theme === "light" || theme === "dark") root.classList.add(theme);
+
+		const metaThemeColor = document.querySelector("meta[name='theme-color']");
+		if (metaThemeColor) metaThemeColor.setAttribute("content", resolvedTheme(theme) === "dark" ? "#020817" : "#fff");
+	}
+
+	function syncChecks(root, theme) {
+		const checks = root.querySelectorAll("[data-theme-check]");
+		for (const el of checks) {
+			const key = el.getAttribute("data-theme-check");
+			el.classList.toggle("hidden", key !== theme);
+		}
+	}
+
+	function initThemeToggle(root) {
+		const theme = (getCookieValue(THEME_COOKIE_NAME) || "system").toLowerCase();
+		applyTheme(theme);
+		syncChecks(root, theme);
+	}
+
+	// Init all toggles on the page.
+	for (const root of document.querySelectorAll("[data-theme-toggle]")) initThemeToggle(root);
+
+	document.addEventListener("click", (e) => {
+		const button = e.target.closest("[data-set-theme]");
+		if (!button) return;
+
+		const theme = String(button.getAttribute("data-set-theme") || "system").toLowerCase();
+		if (theme !== "light" && theme !== "dark" && theme !== "system") return;
+
+		setCookie(THEME_COOKIE_NAME, theme);
+		applyTheme(theme);
+
+		const root = button.closest("[data-theme-toggle]");
+		if (root) {
+			syncChecks(root, theme);
+			const details = root.closest("details");
+			if (details) details.open = false;
+		}
+	});
+</script>

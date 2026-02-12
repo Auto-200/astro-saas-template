@@ -1,0 +1,44 @@
+---
+export const prerender = false;
+
+import MarketingLayout from "../layouts/MarketingLayout.astro";
+import { getMessage, makeT } from "@pkg/shared";
+
+const t = makeT("en");
+const tips = (getMessage("en", "marketing.about.tips") as string[] | undefined) ?? [];
+const title = t("marketing.about.title");
+const desc = t("marketing.about.description");
+---
+
+<MarketingLayout title={title} description={desc} lang="en">
+  <div class="mx-auto max-w-3xl px-6 py-12">
+    <h1 class="text-3xl font-bold">{t("marketing.about.heading")}</h1>
+    <p class="mt-4 text-base leading-relaxed text-muted-foreground">
+      {t("marketing.about.lead")}
+    </p>
+
+    <div class="mt-8 rounded-xl border border-border bg-muted/40 p-5 text-sm text-muted-foreground">
+      <div class="font-semibold text-foreground">{t("marketing.about.tipTitle")}</div>
+      <ul class="mt-3 list-disc space-y-2 pl-5">
+        {tips.map((item) => (
+          <li>{item}</li>
+        ))}
+      </ul>
+    </div>
+
+    <div class="mt-8 flex gap-3">
+      <a
+        class="inline-flex h-10 items-center justify-center rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground shadow-sm transition hover:opacity-90"
+        href="/blog"
+      >
+        {t("marketing.about.cta.blog")}
+      </a>
+      <a
+        class="inline-flex h-10 items-center justify-center rounded-md border border-input bg-background px-4 text-sm font-medium shadow-sm transition hover:bg-accent hover:text-accent-foreground"
+        href="/"
+      >
+        {t("marketing.about.cta.home")}
+      </a>
+    </div>
+  </div>
+</MarketingLayout>

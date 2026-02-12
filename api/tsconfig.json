@@ -1,0 +1,38 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "strict": false,
+    "skipLibCheck": true,
+    "verbatimModuleSyntax": true,
+    "resolveJsonModule": true,
+    "esModuleInterop": true,
+    "types": ["node", "bun-types"],
+    "jsx": "react-jsx"
+  },
+  "include": [
+    "src/index.ts",
+    "src/env.ts",
+    "src/api/**/*",
+    "src/platform/**/*",
+    "src/lib/i18n.ts",
+    "src/types/**/*",
+    "src/cli/**/*"
+  ],
+  "exclude": [
+    "src/worker.ts",
+    "src/worker-ws.ts",
+    "src/ws-router.ts",
+    "src/db.ts",
+    "src/cloudflare-env.d.ts",
+    "src/env.d.ts",
+    "src/durable-objects/**/*",
+    "src/components/**/*",
+    "src/hooks/**/*",
+    "src/layouts/**/*",
+    "src/middleware.ts",
+    "src/pages/**/*",
+    "src/styles/**/*"
+  ]
+}

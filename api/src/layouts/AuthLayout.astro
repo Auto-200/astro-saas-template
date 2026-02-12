@@ -1,0 +1,19 @@
+---
+import NavFooterLayout from "./NavFooterLayout.astro";
+import type { Locale } from "../lib/i18n";
+
+type Props = {
+  title: string;
+  description?: string;
+  lang?: string;
+  locale?: Locale;
+  noindex?: boolean;
+  ogType?: "website" | "article";
+};
+
+const props = Astro.props as Props;
+---
+
+<NavFooterLayout {...props} showFooter={false} noindex={props.noindex ?? true}>
+  <slot />
+</NavFooterLayout>

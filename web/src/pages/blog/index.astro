@@ -1,0 +1,54 @@
+---
+export const prerender = false;
+
+import MarketingLayout from "../../layouts/MarketingLayout.astro";
+import { makeT } from "@pkg/shared";
+import { fetchApiJson } from "../../lib/internal-api";
+
+const locale = "en";
+const payload = await fetchApiJson<{
+  posts?: Array<{
+    slug: string;
+    title: string;
+    excerpt: string | null;
+    publishedAt: string | null;
+  }>;
+}>(Astro.request, `/api/blog/posts?locale=${locale}&limit=12`);
+const posts = Array.isArray(payload?.posts) ? payload.posts : [];
+
+const t = makeT(locale);
+---
+
+<MarketingLayout title={t("blog.title")} description={t("blog.latest")} lang={locale}>
+  <div class="mx-auto max-w-5xl px-6 py-12">
+    <div class="flex items-end justify-between gap-4">
+      <div>
+        <h1 class="text-3xl font-bold">{t("blog.title")}</h1>
+        <p class="mt-2 text-sm text-muted-foreground">{t("blog.subtitle")}</p>
+      </div>
+    </div>
+
+    {posts.length ? (
+      <div class="mt-10 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+        {posts.map((post) => (
+          <a
+            class="group rounded-xl border border-border bg-card p-5 text-card-foreground shadow-sm transition hover:-translate-y-0.5 hover:shadow-md"
+            href={`/blog/${post.slug}`}
+          >
+            <div class="text-sm font-semibold group-hover:underline">{post.title}</div>
+            {post.excerpt ? (
+              <div class="mt-2 line-clamp-3 text-sm text-muted-foreground">{post.excerpt}</div>
+            ) : null}
+            <div class="mt-4 text-xs text-muted-foreground">
+              {post.publishedAt ? new Date(post.publishedAt).toLocaleDateString(locale) : ""}
+            </div>
+          </a>
+        ))}
+      </div>
+    ) : (
+      <div class="mt-10 rounded-xl border border-dashed border-border bg-muted/40 p-8 text-sm text-muted-foreground">
+        {t("blog.noPosts")}
+      </div>
+    )}
+  </div>
+</MarketingLayout>

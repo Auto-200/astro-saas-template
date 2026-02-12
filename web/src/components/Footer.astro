@@ -1,0 +1,46 @@
+---
+import { SITE_TITLE } from "../consts";
+import { buildLocalizedPath, makeT, type Locale } from "@pkg/shared";
+
+type Props = {
+	locale?: Locale;
+};
+
+const locale: Locale = (Astro.props as Props).locale ?? "en";
+const t = makeT(locale);
+
+const today = new Date();
+---
+
+<footer class="border-t border-border bg-background">
+	<div class="container mx-auto px-4 py-10">
+		<div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+			<div class="text-sm text-muted-foreground">
+				{t("legal.footerCopyright", { year: today.getFullYear(), siteName: SITE_TITLE })}
+			</div>
+
+			<div class="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm">
+				<a
+					class="text-muted-foreground underline-offset-4 hover:underline hover:text-foreground"
+					href={buildLocalizedPath({ pathname: "/terms", locale })}
+				>
+					{t("legal.terms")}
+				</a>
+				<a
+					class="text-muted-foreground underline-offset-4 hover:underline hover:text-foreground"
+					href={buildLocalizedPath({ pathname: "/privacy", locale })}
+				>
+					{t("legal.privacy")}
+				</a>
+				<a
+					class="text-muted-foreground underline-offset-4 hover:underline hover:text-foreground"
+					href="https://github.com/withastro/astro"
+					target="_blank"
+					rel="noreferrer"
+				>
+					GitHub
+				</a>
+			</div>
+		</div>
+	</div>
+</footer>

@@ -1,0 +1,218 @@
+---
+export const prerender = false;
+
+import AuthLayout from "../layouts/AuthLayout.astro";
+import { getPreferredLocale } from "../lib/i18n";
+import { buildLocalizedPath, makeT } from "@pkg/shared";
+
+const redirect = Astro.url.searchParams.get("redirect") ?? "/dashboard";
+const locale = getPreferredLocale(Astro.request);
+
+const t = makeT(locale);
+const ui = {
+  captchaRequired: t("auth.captchaRequired"),
+  failed: t("auth.registerFailed"),
+};
+
+const termsHref = buildLocalizedPath({ pathname: "/terms", locale });
+const privacyHref = buildLocalizedPath({ pathname: "/privacy", locale });
+---
+
+<AuthLayout title={t("auth.registerTitle")} description={t("auth.registerDesc")} noindex lang={locale}>
+  <div class="container mx-auto flex min-h-[calc(100svh-4rem)] px-4 py-12">
+    <div class="mx-auto flex w-full max-w-sm flex-col justify-center gap-6">
+      <div class="flex flex-col gap-2 text-center">
+        <h1 class="text-2xl font-semibold tracking-tight">{t("auth.registerHeadline")}</h1>
+        <p class="text-sm text-muted-foreground">{t("auth.registerDesc")}</p>
+      </div>
+
+      <div class="rounded-xl border border-border bg-card p-6 text-card-foreground shadow-sm">
+        <a
+          id="google-sso"
+          class="hidden h-10 w-full items-center justify-center rounded-md border border-input bg-background px-4 text-sm font-medium transition hover:bg-accent hover:text-accent-foreground"
+          href="/api/auth/sso/google"
+        >
+          {t("auth.continueWithGoogle")}
+        </a>
+
+        <form id="register-form" class="mt-4 grid gap-4">
+          <div class="grid gap-2">
+            <label class="text-sm font-medium">{t("auth.emailLabel")}</label>
+            <input
+              class="h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+              name="email"
+              type="email"
+              autocomplete="email"
+              required
+            />
+          </div>
+
+          <div class="grid grid-cols-2 gap-3">
+            <div class="grid gap-2">
+              <label class="text-sm font-medium">{t("auth.firstNameLabel")}</label>
+              <input
+                class="h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+                name="firstName"
+                type="text"
+                autocomplete="given-name"
+              />
+            </div>
+            <div class="grid gap-2">
+              <label class="text-sm font-medium">{t("auth.lastNameLabel")}</label>
+              <input
+                class="h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+                name="lastName"
+                type="text"
+                autocomplete="family-name"
+              />
+            </div>
+          </div>
+
+          <div class="grid gap-2">
+            <label class="text-sm font-medium">{t("auth.passwordLabel")}</label>
+            <input
+              class="h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+              name="password"
+              type="password"
+              autocomplete="new-password"
+              minlength="6"
+              required
+            />
+            <p class="text-xs text-muted-foreground">{t("auth.passwordHint")}</p>
+          </div>
+
+          <div id="captcha-slot" class="hidden rounded-md border border-border bg-muted/40 p-3">
+            <div class="text-xs font-medium text-muted-foreground">{t("auth.captchaLabel")}</div>
+            <div id="captcha" class="mt-2"></div>
+            <p id="captcha-error" class="mt-2 hidden text-xs text-destructive"></p>
+          </div>
+
+          <button
+            class="h-10 w-full rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground transition hover:opacity-90 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+            type="submit"
+          >
+            {t("auth.submitRegister")}
+          </button>
+
+          <p id="error" class="hidden text-sm text-destructive"></p>
+
+          <p class="text-sm text-muted-foreground">
+            {t("auth.haveAccount")}
+            <a class="underline underline-offset-4 hover:text-foreground" href="/sign-in">{t("auth.goSignIn")}</a>
+          </p>
+
+          <p class="text-xs text-muted-foreground">
+            {t("auth.registerAgreementPrefix")}
+            <a class="underline underline-offset-4 hover:text-foreground" href={termsHref}>{t("legal.termsTitle")}</a>
+            {t("auth.registerAgreementAnd")}
+            <a class="underline underline-offset-4 hover:text-foreground" href={privacyHref}>{t("legal.privacyTitle")}</a>
+            {t("auth.registerAgreementSuffix")}
+          </p>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <script is:inline define:vars={{ redirect, ui }}>
+    const form = document.getElementById("register-form");
+    const errorEl = document.getElementById("error");
+    const googleBtn = document.getElementById("google-sso");
+    const captchaSlot = document.getElementById("captcha-slot");
+    const captchaEl = document.getElementById("captcha");
+    const captchaErrorEl = document.getElementById("captcha-error");
+    let isTurnstileEnabled = false;
+    let turnstileSiteKey = null;
+    let isGoogleSSOEnabled = false;
+
+    async function loadConfig() {
+      try {
+        const res = await fetch("/api/config");
+        const cfg = await res.json().catch(() => ({}));
+        isTurnstileEnabled = Boolean(cfg?.isTurnstileEnabled);
+        turnstileSiteKey = typeof cfg?.turnstileSiteKey === "string" ? cfg.turnstileSiteKey : null;
+        isGoogleSSOEnabled = Boolean(cfg?.isGoogleSSOEnabled);
+      } catch {}
+    }
+
+    async function ensureTurnstile() {
+      if (!isTurnstileEnabled || !turnstileSiteKey) return;
+      captchaSlot.classList.remove("hidden");
+      if (!document.querySelector('script[data-turnstile="1"]')) {
+        const s = document.createElement("script");
+        s.src = "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit";
+        s.async = true;
+        s.defer = true;
+        s.dataset.turnstile = "1";
+        document.head.appendChild(s);
+      }
+
+      // Wait until window.turnstile is ready, then render.
+      const start = Date.now();
+      while (!(window.turnstile && typeof window.turnstile.render === "function")) {
+        if (Date.now() - start > 8000) return;
+        await new Promise((r) => setTimeout(r, 50));
+      }
+
+      if (captchaEl.dataset.rendered) return;
+      const theme = document.documentElement.classList.contains("dark")
+        ? "dark"
+        : window.matchMedia?.("(prefers-color-scheme: dark)")?.matches
+          ? "dark"
+          : "light";
+      window.turnstile.render(captchaEl, {
+        sitekey: turnstileSiteKey,
+        theme,
+      });
+      captchaEl.dataset.rendered = "1";
+    }
+
+    (async () => {
+      await loadConfig();
+      if (isGoogleSSOEnabled) {
+        googleBtn?.classList.remove("hidden");
+        googleBtn?.classList.add("flex");
+      }
+      await ensureTurnstile();
+    })();
+
+    form.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      errorEl.classList.add("hidden");
+      errorEl.textContent = "";
+      captchaErrorEl.classList.add("hidden");
+      captchaErrorEl.textContent = "";
+
+      const formData = new FormData(form);
+      const email = String(formData.get("email") || "");
+      const password = String(formData.get("password") || "");
+      const firstName = String(formData.get("firstName") || "") || undefined;
+      const lastName = String(formData.get("lastName") || "") || undefined;
+
+      let captchaToken = undefined;
+      if (isTurnstileEnabled) {
+        captchaToken = window.turnstile?.getResponse?.() || "";
+        if (!captchaToken) {
+          captchaErrorEl.textContent = ui.captchaRequired;
+          captchaErrorEl.classList.remove("hidden");
+          return;
+        }
+      }
+
+      const res = await fetch("/api/auth/register", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({ email, password, firstName, lastName, captchaToken }),
+      });
+
+      if (res.ok) {
+        window.location.href = redirect;
+        return;
+      }
+
+      const payload = await res.json().catch(() => null);
+      errorEl.textContent = payload?.error || ui.failed;
+      errorEl.classList.remove("hidden");
+    });
+  </script>
+</AuthLayout>

@@ -1,0 +1,22 @@
+{
+  "name": "astro-saas-template",
+  "private": true,
+  "workspaces": [
+    "packages/*",
+    "api",
+    "web"
+  ],
+  "scripts": {
+    "dev": "concurrently \"bun run dev:api\" \"bun run dev:web\"",
+    "dev:api": "cd api && bun --env-file=../.env dev",
+    "dev:web": "cd web && bun --env-file=../.env dev",
+    "db:generate": "cd packages/db && bun run db:generate",
+    "db:migrate": "cd packages/db && bun run db:migrate",
+    "db:push": "cd packages/db && bun run db:push",
+    "db:studio": "cd packages/db && bun run db:studio",
+    "typecheck": "bun run -r typecheck"
+  },
+  "devDependencies": {
+    "concurrently": "^9.1.2"
+  }
+}

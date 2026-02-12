@@ -1,0 +1,37 @@
+---
+export const prerender = false;
+
+import MarketingLayout from "../layouts/MarketingLayout.astro";
+import { getEnvFromAstroLocals } from "../lib/astro-env";
+import { getSeoConfigCached } from "../api/lib/seo-config";
+import { makeT } from "@pkg/shared";
+
+const t = makeT("en");
+const title = t("marketing.contact.title");
+const desc = t("marketing.contact.description");
+
+const env = getEnvFromAstroLocals(Astro.locals);
+const seo = await getSeoConfigCached({ env }).catch(() => null);
+const contactEmail = seo?.contactEmail || "support@example.com";
+const siteName = seo?.siteName || "Astro SaaS";
+---
+
+<MarketingLayout title={title} description={desc} lang="en">
+  <div class="mx-auto max-w-3xl px-6 py-12">
+    <h1 class="text-3xl font-bold">{t("marketing.contact.heading")}</h1>
+    <p class="mt-4 text-base leading-relaxed text-muted-foreground">
+      {t("marketing.contact.lead", { siteName })}
+    </p>
+
+    <div class="mt-8 rounded-xl border border-border bg-card p-6 text-card-foreground shadow-sm">
+      <div class="text-sm font-semibold">{t("marketing.contact.emailLabel")}</div>
+      <a
+        class="mt-2 inline-block text-sm text-foreground underline underline-offset-4 hover:text-primary"
+        href={`mailto:${contactEmail}`}
+      >
+        {contactEmail}
+      </a>
+      <div class="mt-4 text-sm text-muted-foreground">{t("marketing.contact.replySoon")}</div>
+    </div>
+  </div>
+</MarketingLayout>

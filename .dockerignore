@@ -1,0 +1,8 @@
+.git
+reference/
+helloagents/
+node_modules
+**/node_modules
+**/.astro
+**/dist
+**/.DS_Store

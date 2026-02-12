@@ -1,0 +1,43 @@
+---
+import BaseHead from "../components/BaseHead.astro";
+import Header from "../components/Header.astro";
+import Footer from "../components/Footer.astro";
+import { getLocaleFromPathname, getPreferredLocale, isLocale, type Locale } from "../lib/i18n";
+import { getThemeClassFromRequest } from "../lib/theme";
+
+type Props = {
+  title: string;
+  description?: string;
+  lang?: string;
+  locale?: Locale;
+  noindex?: boolean;
+  ogType?: "website" | "article";
+  showFooter?: boolean;
+};
+
+const { title, description, lang, locale: localeProp, noindex = false, ogType = "website", showFooter = true } =
+  Astro.props as Props;
+
+const localeFromProp = (() => {
+  const raw = String(localeProp ?? (typeof lang === "string" ? lang : "")).toLowerCase();
+  return isLocale(raw) ? (raw as Locale) : null;
+})();
+
+const localeFromPath = getLocaleFromPathname(Astro.url.pathname);
+const locale: Locale = localeFromProp ?? localeFromPath ?? getPreferredLocale(Astro.request);
+const themeClass = getThemeClassFromRequest(Astro.request);
+---
+
+<!doctype html>
+<html lang={locale} class={themeClass}>
+  <head>
+    <BaseHead title={title} description={description ?? ""} noindex={noindex} ogType={ogType} locale={locale} />
+  </head>
+  <body class="flex min-h-svh flex-col">
+    <Header locale={locale} />
+    <main class="flex-1">
+      <slot />
+    </main>
+    {showFooter ? <Footer locale={locale} /> : null}
+  </body>
+</html>

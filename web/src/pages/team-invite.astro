@@ -1,0 +1,68 @@
+---
+export const prerender = false;
+
+import AuthLayout from "../layouts/AuthLayout.astro";
+import { getUserFromRequest } from "../lib/auth";
+import { getPreferredLocale } from "../lib/i18n";
+import { makeT } from "@pkg/shared";
+
+const token = Astro.url.searchParams.get("token") ?? "";
+const user = await getUserFromRequest({ request: Astro.request });
+const locale = getPreferredLocale(Astro.request);
+const t = makeT(locale);
+const ui = {
+  failed: t("auth.teamInviteFailed"),
+  toTeams: "/dashboard/teams",
+};
+
+if (!user) {
+  return Astro.redirect(`/sign-in?redirect=${encodeURIComponent(Astro.url.pathname + Astro.url.search)}`);
+}
+---
+
+<AuthLayout title={t("auth.teamInviteTitle")} description={t("auth.teamInviteDesc")} noindex lang={locale}>
+  <div class="container mx-auto flex min-h-[calc(100svh-4rem)] px-4 py-12">
+    <div class="mx-auto flex w-full max-w-sm flex-col justify-center gap-6">
+      <div class="flex flex-col gap-2 text-center">
+        <h1 class="text-2xl font-semibold tracking-tight">{t("auth.teamInviteHeadline")}</h1>
+        <p class="text-sm text-muted-foreground">{t("auth.teamInviteDesc")}</p>
+      </div>
+
+      <div class="rounded-xl border border-border bg-card p-6 text-card-foreground shadow-sm">
+        <button
+          id="accept"
+          class="h-10 w-full rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground transition hover:opacity-90 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+        >
+          {t("auth.acceptInvite")}
+        </button>
+
+        <p id="error" class="mt-4 hidden text-sm text-destructive"></p>
+      </div>
+    </div>
+  </div>
+
+  <script is:inline define:vars={{ token, ui }}>
+    const btn = document.getElementById("accept");
+    const errorEl = document.getElementById("error");
+    btn.addEventListener("click", async () => {
+      errorEl.classList.add("hidden");
+      errorEl.textContent = "";
+
+      const res = await fetch("/api/teams/invitations/accept", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({ token }),
+      });
+
+      const payload = await res.json().catch(() => null);
+      if (res.ok) {
+        window.location.href = ui.toTeams;
+        return;
+      }
+
+      errorEl.textContent = payload?.error || ui.failed;
+      errorEl.classList.remove("hidden");
+    });
+  </script>
+</AuthLayout>

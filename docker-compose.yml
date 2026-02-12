@@ -1,0 +1,132 @@
+services:
+  proxy:
+    image: nginx:1.27-alpine
+    ports:
+      - "4321:4321"
+    volumes:
+      - ./ops/nginx/nginx.conf:/etc/nginx/conf.d/default.conf:ro
+    depends_on:
+      - web
+      - api
+
+  web:
+    build:
+      context: .
+      dockerfile: web/Dockerfile
+    environment:
+      - APP_ENV=development
+      - NODE_ENV=development
+      - SITE_URL=http://localhost:4321
+      - INTERNAL_SITE_URL=http://proxy:4321
+      - DATABASE_URL=postgres://postgres:postgres@db:5432/app
+      - REDIS_URL=redis://redis:6379
+      - S3_ENDPOINT=http://minio:9000
+      - S3_ACCESS_KEY_ID=minioadmin
+      - S3_SECRET_ACCESS_KEY=minioadmin
+      - S3_BUCKET=app
+      - S3_REGION=us-east-1
+      - S3_FORCE_PATH_STYLE=true
+    expose:
+      - "4321"
+    depends_on:
+      - db
+      - redis
+      - minio
+
+  api:
+    build:
+      context: .
+      dockerfile: api/Dockerfile
+    environment:
+      - PORT=3000
+      - APP_ENV=development
+      - NODE_ENV=development
+      - SITE_URL=http://localhost:4321
+      - INTERNAL_SITE_URL=http://proxy:4321
+      - DATABASE_URL=postgres://postgres:postgres@db:5432/app
+      - REDIS_URL=redis://redis:6379
+      - S3_ENDPOINT=http://minio:9000
+      - S3_ACCESS_KEY_ID=minioadmin
+      - S3_SECRET_ACCESS_KEY=minioadmin
+      - S3_BUCKET=app
+      - S3_REGION=us-east-1
+      - S3_FORCE_PATH_STYLE=true
+    expose:
+      - "3000"
+    depends_on:
+      - db
+      - redis
+      - minio
+
+  db:
+    image: postgres:16-alpine
+    environment:
+      - POSTGRES_USER=postgres
+      - POSTGRES_PASSWORD=postgres
+      - POSTGRES_DB=app
+    volumes:
+      - pg_data:/var/lib/postgresql/data
+    ports:
+      - "5432:5432"
+
+  redis:
+    image: redis:7-alpine
+    volumes:
+      - redis_data:/data
+    ports:
+      - "6379:6379"
+
+  minio:
+    image: minio/minio:latest
+    environment:
+      - MINIO_ROOT_USER=minioadmin
+      - MINIO_ROOT_PASSWORD=minioadmin
+    command: server /data --console-address ":9001"
+    ports:
+      - "9000:9000"
+      - "9001:9001"
+    volumes:
+      - minio_data:/data
+
+  migrate:
+    image: postgres:16-alpine
+    profiles:
+      - tools
+    environment:
+      - DATABASE_URL=postgres://postgres:postgres@db:5432/app
+    volumes:
+      - ./packages/db/src/db/migrations:/migrations:ro
+    entrypoint:
+      - /bin/sh
+      - -lc
+    command:
+      - >
+        set -eu;
+        psql "$$DATABASE_URL" -v ON_ERROR_STOP=1 -c "CREATE TABLE IF NOT EXISTS schema_migrations (name text PRIMARY KEY, ran_at timestamptz NOT NULL DEFAULT now());";
+        if psql "$$DATABASE_URL" -v ON_ERROR_STOP=1 -tAc "SELECT 1 FROM schema_migrations WHERE name='0000_init.sql'" | grep -q 1; then
+          echo "迁移已经跑过了，跳过。";
+        else
+          psql "$$DATABASE_URL" -v ON_ERROR_STOP=1 -f /migrations/0000_init.sql;
+          psql "$$DATABASE_URL" -v ON_ERROR_STOP=1 -c "INSERT INTO schema_migrations(name) VALUES ('0000_init.sql');";
+        fi
+    depends_on:
+      - db
+
+  init-admin:
+    build:
+      context: .
+      dockerfile: api/Dockerfile
+    profiles:
+      - tools
+    environment:
+      - DATABASE_URL=postgres://postgres:postgres@db:5432/app
+      - INIT_ADMIN_EMAIL=${INIT_ADMIN_EMAIL}
+      - INIT_ADMIN_PASSWORD=${INIT_ADMIN_PASSWORD}
+    command: ["bun", "src/cli/init-admin.ts"]
+    depends_on:
+      - db
+
+volumes:
+  pg_data:
+  redis_data:
+  minio_data:

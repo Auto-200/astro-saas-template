@@ -1,0 +1,40 @@
+---
+export const prerender = false;
+
+import AuthLayout from "../layouts/AuthLayout.astro";
+import { getPreferredLocale } from "../lib/i18n";
+import { makeT } from "@pkg/shared";
+
+const token = Astro.url.searchParams.get("token") ?? "";
+if (!token) return new Response("Missing token", { status: 400 });
+
+const locale = getPreferredLocale(Astro.request);
+const t = makeT(locale);
+
+const url = `/api/auth/verify-email?token=${encodeURIComponent(token)}`;
+---
+
+<AuthLayout title={t("auth.verifyTitle")} description={t("auth.verifyDesc")} noindex lang={locale}>
+  <div class="container mx-auto flex min-h-[calc(100svh-4rem)] px-4 py-12">
+    <div class="mx-auto flex w-full max-w-sm flex-col justify-center gap-6">
+      <div class="rounded-xl border border-border bg-card p-6 text-card-foreground shadow-sm">
+        <div class="flex items-center gap-3">
+          <div class="h-5 w-5 animate-spin rounded-full border-2 border-muted-foreground/30 border-t-muted-foreground" aria-hidden="true"></div>
+          <div>
+            <div class="text-sm font-medium">{t("auth.verifyingHeadline")}</div>
+            <div class="mt-1 text-sm text-muted-foreground">{t("auth.verifyingDesc")}</div>
+          </div>
+        </div>
+
+        <a class="mt-5 inline-flex text-sm underline underline-offset-4 hover:text-foreground" href={url}>
+          {t("auth.verifyFallback")}
+        </a>
+      </div>
+    </div>
+  </div>
+
+  <script is:inline define:vars={{ url }}>
+    // Let the server do the token validation and redirect.
+    window.location.href = url;
+  </script>
+</AuthLayout>

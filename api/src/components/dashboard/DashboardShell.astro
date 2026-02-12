@@ -1,0 +1,19 @@
+---
+import AppShellLayout from "../../layouts/AppShellLayout.astro";
+import DashboardApp from "./DashboardApp";
+import { getEnvFromAstroLocals } from "../../lib/astro-env";
+import { getPreferredLocale } from "../../lib/i18n";
+
+const env = getEnvFromAstroLocals(Astro.locals);
+const locale = getPreferredLocale(Astro.request);
+---
+
+<AppShellLayout title="Dashboard" description="App dashboard" locale={locale} noindex>
+  <DashboardApp
+    client:load
+    locale={locale}
+    initialPath={Astro.url.pathname}
+    initialSearch={Astro.url.search}
+    stripePublishableKey={env.STRIPE_PUBLISHABLE_KEY ?? ""}
+  />
+</AppShellLayout>

@@ -1,0 +1,13 @@
+---
+import AppShellLayout from "../../layouts/AppShellLayout.astro";
+import AdminApp from "./AdminApp";
+import { getEnvFromAstroLocals } from "../../lib/astro-env";
+import { getPreferredLocale } from "../../lib/i18n";
+
+const env = getEnvFromAstroLocals(Astro.locals);
+const locale = getPreferredLocale(Astro.request);
+---
+
+<AppShellLayout title="Admin" description="Admin panel" locale={locale} noindex>
+  <AdminApp client:load locale={locale} initialPath={Astro.url.pathname} initialSearch={Astro.url.search} />
+</AppShellLayout>

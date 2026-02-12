@@ -1,0 +1,240 @@
+---
+// Import the global.css file here so that it is included on
+// all pages through the use of the <BaseHead /> component.
+import '../styles/global.css';
+	import type { ImageMetadata } from 'astro';
+	import FallbackImage from '../assets/blog-placeholder-1.jpg';
+	import { SITE_TITLE } from '../consts';
+	import { getEnvFromAstroLocals } from '../lib/astro-env';
+	import { getSeoConfigCached } from '../api/lib/seo-config';
+	import { buildLocalizedPath, defaultLocale, isMarketingPathname, locales, makeT, stripLocalePrefix, type Locale } from '@pkg/shared';
+
+	interface Props {
+		title: string;
+		description: string;
+		image?: ImageMetadata;
+		noindex?: boolean;
+		ogType?: 'website' | 'article';
+		locale?: Locale;
+	}
+
+	const { title, description, image = FallbackImage, noindex = false, ogType = 'website', locale = defaultLocale } = Astro.props as Props;
+	const t = makeT(locale);
+
+	const env = getEnvFromAstroLocals(Astro.locals);
+	const seo = await getSeoConfigCached({ env }).catch(() => null);
+
+const effectiveBase = (() => {
+	try {
+		return seo?.siteUrl ? new URL(seo.siteUrl).origin : Astro.url.origin;
+	} catch {
+		return Astro.url.origin;
+	}
+})();
+
+	const effectiveSiteBase = new URL(effectiveBase);
+	const effectiveCanonicalURL = new URL(Astro.url.pathname, effectiveSiteBase);
+
+	const isMarketingPage = isMarketingPathname(Astro.url.pathname);
+
+	const effectiveDescription = description || seo?.siteDescription || '';
+	const effectiveKeywords = seo?.defaultKeywords || '';
+	const twitterCard = seo?.defaultTwitterCard || 'summary_large_image';
+
+const ogImageUrl = (() => {
+	try {
+		if (seo?.defaultOgImage) return new URL(seo.defaultOgImage, effectiveSiteBase).toString();
+		return new URL(image.src, Astro.url).toString();
+	} catch {
+		return new URL(image.src, Astro.url).toString();
+	}
+})();
+
+	const ogLocaleMap: Record<Locale, string> = {
+		en: 'en_US',
+		zh: 'zh_CN',
+		ja: 'ja_JP',
+	};
+	const ogLocale = ogLocaleMap[locale] || 'en_US';
+
+	const hreflangLinks = isMarketingPage
+		? locales.map((code) => ({
+				hreflang: code,
+				href: new URL(buildLocalizedPath({ pathname: Astro.url.pathname, locale: code }), effectiveSiteBase).toString(),
+		  }))
+		: [];
+	const xDefaultHref = isMarketingPage
+		? new URL(buildLocalizedPath({ pathname: Astro.url.pathname, locale: defaultLocale }), effectiveSiteBase).toString()
+		: null;
+
+	const schemaBaseUrl = (() => {
+		try {
+			return seo?.siteUrl ? new URL(seo.siteUrl).origin : effectiveSiteBase.origin;
+		} catch {
+			return effectiveSiteBase.origin;
+		}
+	})();
+
+	const shouldJsonLd = Boolean(seo?.enableStructuredData);
+	const orgId = `${schemaBaseUrl}#organization`;
+	const websiteId = `${schemaBaseUrl}#website`;
+
+	const organizationSchema = shouldJsonLd
+		? {
+				"@context": "https://schema.org",
+				"@type": seo?.organizationType || "Organization",
+				"@id": orgId,
+				name: seo?.organizationName || seo?.siteName || SITE_TITLE,
+				description: seo?.organizationDescription || seo?.siteDescription || undefined,
+				url: schemaBaseUrl,
+				logo: seo?.organizationLogo ? { "@type": "ImageObject", url: seo.organizationLogo } : undefined,
+				contactPoint: seo?.contactEmail
+					? { "@type": "ContactPoint", email: seo.contactEmail, contactType: "customer support" }
+					: undefined,
+				sameAs: seo?.socialLinks ? Object.values(seo.socialLinks).filter(Boolean) : undefined,
+		  }
+		: null;
+
+	const websiteSchema = shouldJsonLd
+		? {
+				"@context": "https://schema.org",
+				"@type": "WebSite",
+				"@id": websiteId,
+				name: seo?.siteName || SITE_TITLE,
+				description: seo?.siteDescription || undefined,
+				url: schemaBaseUrl,
+				publisher: organizationSchema ? { "@id": orgId } : undefined,
+		  }
+		: null;
+
+	const webPageSchema =
+		shouldJsonLd && isMarketingPage && !noindex
+			? {
+					"@context": "https://schema.org",
+					"@type": "WebPage",
+					"@id": `${effectiveCanonicalURL.toString()}#webpage`,
+					url: effectiveCanonicalURL.toString(),
+					name: title,
+					description: effectiveDescription || undefined,
+					inLanguage: locale,
+					isPartOf: websiteSchema ? { "@id": websiteId } : undefined,
+					about: organizationSchema ? { "@id": orgId } : undefined,
+					publisher: organizationSchema ? { "@id": orgId } : undefined,
+					author: seo?.enableAuthorSchema && organizationSchema ? { "@id": orgId } : undefined,
+			  }
+			: null;
+
+	const breadcrumbSchema = (() => {
+		if (!shouldJsonLd || !isMarketingPage || noindex) return null;
+		if (!seo?.enableBreadcrumbs) return null;
+
+		const pathNoLocale = stripLocalePrefix(Astro.url.pathname);
+		const crumbs: Array<{ name: string; pathname: string }> = [{ name: t('nav.home'), pathname: '/' }];
+
+		if (pathNoLocale === '/') return null;
+
+		if (pathNoLocale === '/blog') {
+			crumbs.push({ name: t('nav.blog'), pathname: '/blog' });
+		} else if (pathNoLocale.startsWith('/blog/')) {
+			crumbs.push({ name: t('nav.blog'), pathname: '/blog' });
+			crumbs.push({ name: title, pathname: pathNoLocale });
+		} else if (pathNoLocale === '/about') {
+			crumbs.push({ name: t('nav.about'), pathname: '/about' });
+		} else if (pathNoLocale === '/contact') {
+			crumbs.push({ name: t('nav.contact'), pathname: '/contact' });
+		} else if (pathNoLocale === '/terms') {
+			crumbs.push({ name: t('legal.terms'), pathname: '/terms' });
+		} else if (pathNoLocale === '/privacy') {
+			crumbs.push({ name: t('legal.privacy'), pathname: '/privacy' });
+		} else {
+			crumbs.push({ name: title, pathname: pathNoLocale });
+		}
+
+		return {
+			"@context": "https://schema.org",
+			"@type": "BreadcrumbList",
+			itemListElement: crumbs.map((c, idx) => ({
+				"@type": "ListItem",
+				position: idx + 1,
+				name: c.name,
+				item: new URL(buildLocalizedPath({ pathname: c.pathname, locale }), effectiveSiteBase).toString(),
+			})),
+		};
+	})();
+	---
+
+<!-- Global Metadata -->
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<meta name="color-scheme" content="light dark" />
+<meta name="theme-color" content="#fff" />
+<meta name="robots" content={noindex ? "noindex,nofollow" : "index,follow"} />
+
+<!-- Fonts (Inter + Manrope) -->
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link
+	rel="stylesheet"
+	href="https://fonts.googleapis.com/css2?family=Inter:ital,opsz,wght@0,14..32,100..900;1,14..32,100..900&family=Manrope:wght@200..800&display=swap"
+/>
+<link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+<link rel="icon" href="/favicon.ico" />
+<link rel="sitemap" href="/sitemap.xml" />
+<link
+	rel="alternate"
+	type="application/rss+xml"
+	title={SITE_TITLE}
+	href={new URL('rss.xml', effectiveSiteBase)}
+/>
+<meta name="generator" content={Astro.generator} />
+
+<!-- Canonical URL -->
+<link rel="canonical" href={effectiveCanonicalURL} />
+{isMarketingPage ? (
+	<>
+		{hreflangLinks.map((l) => (
+			<link rel="alternate" hreflang={l.hreflang} href={l.href} />
+		))}
+		{xDefaultHref ? <link rel="alternate" hreflang="x-default" href={xDefaultHref} /> : null}
+	</>
+) : null}
+
+<!-- Primary Meta Tags -->
+<title>{title}</title>
+<meta name="title" content={title} />
+<meta name="description" content={effectiveDescription} />
+{effectiveKeywords ? <meta name="keywords" content={effectiveKeywords} /> : null}
+{seo?.googleSiteVerification ? <meta name="google-site-verification" content={seo.googleSiteVerification} /> : null}
+{seo?.bingSiteVerification ? <meta name="msvalidate.01" content={seo.bingSiteVerification} /> : null}
+
+<!-- Open Graph / Facebook -->
+<meta property="og:type" content={ogType} />
+<meta property="og:locale" content={ogLocale} />
+<meta property="og:url" content={effectiveCanonicalURL} />
+<meta property="og:title" content={title} />
+<meta property="og:description" content={effectiveDescription} />
+<meta property="og:image" content={ogImageUrl} />
+
+<!-- Twitter -->
+<meta property="twitter:card" content={twitterCard} />
+<meta property="twitter:url" content={effectiveCanonicalURL} />
+<meta property="twitter:title" content={title} />
+<meta property="twitter:description" content={effectiveDescription} />
+<meta property="twitter:image" content={ogImageUrl} />
+
+{organizationSchema ? <script type="application/ld+json" set:html={JSON.stringify(organizationSchema)} /> : null}
+{websiteSchema ? <script type="application/ld+json" set:html={JSON.stringify(websiteSchema)} /> : null}
+{webPageSchema ? <script type="application/ld+json" set:html={JSON.stringify(webPageSchema)} /> : null}
+{breadcrumbSchema ? <script type="application/ld+json" set:html={JSON.stringify(breadcrumbSchema)} /> : null}
+
+{seo?.googleAnalyticsId ? (
+	<>
+		<script async src={`https://www.googletagmanager.com/gtag/js?id=${seo.googleAnalyticsId}`}></script>
+		<script is:inline define:vars={{ gaId: seo.googleAnalyticsId }}>
+			window.dataLayer = window.dataLayer || [];
+			function gtag(){window.dataLayer.push(arguments);}
+			gtag('js', new Date());
+			gtag('config', gaId);
+		</script>
+	</>
+) : null}
